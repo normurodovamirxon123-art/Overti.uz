@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OVERT.UZ — Interactive Rail</title>
+  <style>
+    :root {
+      --bg: #0b0a09;
+      --bg-2: #15120f;
+      --surface: rgba(255, 248, 238, 0.08);
+      --surface-strong: rgba(255, 248, 238, 0.14);
+      --text: #f5efe6;
+      --muted: #b1a597;
+      --border: rgba(245, 232, 212, 0.18);
+      --accent: #e5c69a;
+      --accent-ink: #16120d;
+      --rail: linear-gradient(180deg, #e7dfd4 0%, #92877a 48%, #4d453d 100%);
+      --ribbon-a: rgba(214, 174, 124, 0.22);
+      --ribbon-b: rgba(120, 92, 64, 0.14);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    html[data-theme="light"] {
+      --bg: #ebe6de;
+      --bg-2: #f6f2eb;
+      --surface: rgba(255, 255, 255, 0.62);
+      --surface-strong: rgba(255, 255, 255, 0.88);
+      --text: #1c1916;
+      --muted: #6a6157;
+      --border: rgba(28, 25, 22, 0.14);
+      --accent: #b88b52;
+      --accent-ink: #fffaf2;
+      --rail: linear-gradient(180deg, #ffffff 0%, #b9b2a8 52%, #766f66 100%);
+      --ribbon-a: rgba(255, 252, 246, 0.9);
+      --ribbon-b: rgba(182, 158, 132, 0.34);
+      --shadow: 0 20px 50px rgba(46, 36, 24, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 90% 60% at 15% 10%, var(--ribbon-a), transparent 62%),
+        radial-gradient(ellipse 85% 70% at 85% 30%, var(--ribbon-b), transparent 65%);
+      transition: background-color 0.4s ease, color 0.3s ease;
+      overflow-x: hidden;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    /* TOPBAR */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(12, 11, 10, 0.55);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    html[data-theme="light"] .topbar { background: rgba(244, 239, 232, 0.7); }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      font-size: 0.98rem;
+      white-space: nowrap;
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent);
+    }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    .pill-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Fixed Light/Dark button — icon never overlaps text */
+    .theme-btn {
+      height: 38px;
+      padding: 0 12px 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .theme-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.28s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* RAIL VIEW */
+    .rail-head {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .rail-stage {
+      position: relative;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 30px 0 18px;
+      overflow: hidden;
+    }
+
+    .rail-bar {
+      position: absolute;
+      top: 52px;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background: var(--rail);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.35);
+      z-index: 1;
+    }
+
+    .rail-track {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 0 28vw 26px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+    }
+    .rail-track::-webkit-scrollbar { display: none; }
+
+    .hanger-slot {
+      flex: 0 0 210px;
+      scroll-snap-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transform: scale(0.84) translateY(8px);
+      opacity: 0.56;
+      filter: blur(0.6px);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, filter 0.35s ease;
+    }
+    .hanger-slot.active {
+      transform: scale(1.06) translateY(0);
+      opacity: 1;
+      filter: none;
+    }
+
+    .hook-svg { width: 92px; height: 42px; margin-bottom: -8px; pointer-events: none; }
+    .garment-wrap {
+      width: 200px;
+      height: 265px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+    .garment-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: filter 0.28s ease;
+    }
+    .garment-tag {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: rgba(12, 11, 10, 0.72);
+      color: #f5efe6;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .rail-info {
+      text-align: center;
+      padding: 4px 18px 100px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .rail-info h1 {
+      margin: 4px 0;
+      font-size: clamp(1.65rem, 5vw, 2.5rem);
+      letter-spacing: -0.02em;
+    }
+    .rail-sub { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
+    .rail-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-strong);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .arrow-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    /* DETAIL VIEW (like video_1.mp4 00:05–00:09) */
+    .detail-wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 18px 18px 100px;
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      cursor: pointer;
+      margin-bottom: 14px;
+      padding: 6px 0;
+    }
+    .detail-grid {
+      border-radius: 28px;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 22px;
+      align-items: center;
+    }
+    @media (max-width: 780px) { .detail-grid { grid-template-columns: 1fr; } }
+
+    .detail-stage {
+      position: relative;
+      border-radius: 22px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .detail-stage img {
+      width: 100%;
+      height: 410px;
+      object-fit: cover;
+      display: block;
+    }
+    .price-tag {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #141210;
+      color: #e5c69a;
+      border: 1px solid rgba(229, 198, 154, 0.45);
+      font-weight: 900;
+      font-size: 0.9rem;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .detail-title { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.3rem); }
+    .detail-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin: 18px 0 8px;
+      font-weight: 800;
+    }
+
+    .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+    .swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch.active { transform: scale(1.14); box-shadow: 0 0 0 2px var(--accent); }
+
+    .sizes { display: flex; flex-wrap: wrap; gap: 8px; }
+    .size-btn {
+      min-width: 48px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .size-btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+
+    .detail-pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+      font-weight: 800;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    /* CART DRAWER */
+    .drawer-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-bg.open { display: flex; }
+    .drawer {
+      width: min(420px, 100%);
+      height: 100%;
+      background: var(--bg-2);
+      border-left: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 95;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 900;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span><span>OVERT.UZ</span></div>
+    <div class="top-actions">
+      <button id="soundBtn" class="pill-btn" type="button">🔊 Ovoz</button>
+      <button id="themeBtn" class="theme-btn" type="button">
+        <span id="themeIcon" class="theme-icon">🌙</span>
+        <span id="themeLabel">Dark</span>
+      </button>
+      <button id="bagBtn" class="pill-btn" type="button">Savat (<span id="bagCount">0</span>)</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- RAIL VIEW -->
+  <section id="railView" class="view active">
+    <div class="rail-head">
+      <span>KOLLEKSIYA 04</span>
+      <span id="railCounter">01 / 06</span>
+    </div>
+
+    <div class="rail-stage">
+      <div class="rail-bar"></div>
+      <div id="railTrack" class="rail-track"></div>
+    </div>
+
+    <div class="rail-info">
+      <h1 id="activeName">Transit Hood</h1>
+      <p id="activeMeta" class="rail-sub">Qora • 360 000 so'm</p>
+      <div class="rail-controls">
+        <button id="prevRail" class="arrow-btn" type="button">←</button>
+        <button id="openDetailBtn" class="btn primary" type="button">MODELNI KO'RISH</button>
+        <button id="nextRail" class="arrow-btn" type="button">→</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETAIL VIEW -->
+  <section id="detailView" class="view">
+    <div class="detail-wrap">
+      <button id="backRailBtn" class="back-link" type="button">← VESHALKAGA QAYTISH</button>
+      <div class="detail-grid glass">
+        <div class="detail-stage">
+          <img id="detailImg" src="" alt="" />
+          <div id="detailPrice" class="price-tag">0 so'm</div>
+        </div>
+        <div>
+          <h2 id="detailName" class="detail-title"></h2>
+          <p id="detailSub" class="rail-sub" style="margin:0"></p>
+
+          <div class="detail-label">Rangni tanlang</div>
+          <div id="detailSwatches" class="swatches"></div>
+
+          <div class="detail-label">O'lchamni tanlang</div>
+          <div id="detailSizes" class="sizes"></div>
+
+          <button id="addBagBtn" class="btn primary" style="width:100%;margin-top:20px" type="button">SAVATGA QO'SHISH</button>
+
+          <div class="detail-pager">
+            <button id="detailPrev" class="arrow-btn" type="button">←</button>
+            <span id="detailCounter">01 / 06</span>
+            <button id="detailNext" class="arrow-btn" type="button">→</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CART DRAWER -->
+  <div id="cartDrawer" class="drawer-bg">
+    <div class="drawer">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Savat</h3>
+        <button id="closeCart" class="arrow-btn" type="button">✕</button>
+      </div>
+      <div id="cartList" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <input id="promoInput" class="input" placeholder="STYLE10 / VIP20" />
+        <button id="applyPromo" class="btn" type="button">Qo'llash</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-weight:900">
+        <span>Jami:</span>
+        <span id="cartTotal">0 so'm</span>
+      </div>
+      <button id="checkoutBtn" class="btn primary" style="width:100%" type="button">Buyurtma berish</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SoundFX = (function () {
+        let ctx = null;
+        let on = true;
+        try { on = localStorage.getItem('overt_sound') !== 'off'; } catch (e) {}
+        function tone(f, d, t, v) {
+          if (!on) return;
+          try {
+            if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+            const now = ctx.currentTime;
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = t || 'sine';
+            o.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.exponentialRampToValueAtTime(v || 0.06, now + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(now); o.stop(now + d + 0.02);
+          } catch (e) {}
+        }
+        return {
+          slide: function () { tone(420, 0.05, 'sine', 0.04); },
+          click: function () { tone(620, 0.06, 'triangle', 0.06); },
+          add: function () { tone(587, 0.09, 'triangle', 0.07); setTimeout(function () { tone(880, 0.14, 'sine', 0.07); }, 65); },
+          win: function () { [523, 659, 784].forEach(function (x, i) { setTimeout(function () { tone(x, 0.14, 'triangle', 0.07); }, i * 80); }); },
+          isOn: function () { return on; },
+          toggle: function () {
+            on = !on;
+            try { localStorage.setItem('overt_sound', on ? 'on' : 'off'); } catch (e) {}
+            if (on) SoundFX.add();
+            return on;
+          }
+        };
+      })();
+
+      const COLORS = [
+        { key: 'black', name: 'Qora', hex: '#1d1d1f', filter: 'contrast(1.06) brightness(0.92)' },
+        { key: 'cream', name: 'Krem', hex: '#e8dfd1', filter: 'sepia(0.28) brightness(1.08)' },
+        { key: 'olive', name: 'Zaytun', hex: '#556447', filter: 'hue-rotate(48deg) saturate(0.85)' },
+        { key: 'navy', name: "To'q ko'k", hex: '#1f355e', filter: 'hue-rotate(175deg) saturate(0.95)' },
+        { key: 'burgundy', name: 'Bordo', hex: '#6e2130', filter: 'hue-rotate(305deg) saturate(1.1)' }
+      ];
+
+      const PRODUCTS = [
+        { id: 1, name: 'Transit Hood', sub: 'Heavyweight Oversayz', price: 360000, img: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] },
+        { id: 2, name: 'Track Jacket', sub: 'Bomber Kurtka', price: 490000, img: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] },
+        { id: 3, name: 'Away Jersey', sub: 'Sport Oversayz', price: 245000, img: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] },
+        { id: 4, name: 'Solar Tee', sub: 'Yengil Paxta', price: 185000, img: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] },
+        { id: 5, name: 'Velocity Tank', sub: 'Minimal Fit', price: 165000, img: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] },
+        { id: 6, name: 'Oxford Shirt', sub: 'Klassik Bichim', price: 290000, img: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=700&q=80', sizes: ['S','M','L','XL'] }
+      ];
+
+      let activeIdx = 0;
+      let selColor = {};
+      let selSize = {};
+      let cart = [];
+      let discount = 0;
+      PRODUCTS.forEach(function (p) { selColor[p.id] = 0; selSize[p.id] = 'L'; });
+
+      function fmt(n) { return n.toLocaleString('uz-UZ') + " so'm"; }
+      function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+      let toastT = null;
+      function toast(m) {
+        const el = document.getElementById('toast');
+        el.textContent = m;
+        el.classList.add('show');
+        clearTimeout(toastT);
+        toastT = setTimeout(function () { el.classList.remove('show'); }, 1800);
+      }
+
+      // Theme
+      let theme = 'dark';
+      try { theme = localStorage.getItem('overt_theme') || 'dark'; } catch (e) {}
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        document.getElementById('themeIcon').textContent = t === 'dark' ? '🌙' : '☀️';
+        document.getElementById('themeLabel').textContent = t === 'dark' ? 'Dark' : 'Light';
+      }
+      applyTheme(theme);
+      document.getElementById('themeBtn').addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        applyTheme(theme);
+        try { localStorage.setItem('overt_theme', theme); } catch (e) {}
+        SoundFX.click();
+      });
+
+      // Sound
+      const soundBtn = document.getElementById('soundBtn');
+      function syncSound() { soundBtn.textContent = SoundFX.isOn() ? '🔊 Ovoz' : "🔇 O'chiq"; }
+      syncSound();
+      soundBtn.addEventListener('click', function () { SoundFX.toggle(); syncSound(); });
+
+      // Render Rail
+      const track = document.getElementById('railTrack');
+      const hookSvg = '<svg class="hook-svg" viewBox="0 0 100 44" fill="none">' +
+        '<path d="M50 18c0-8 9-10 9-4 0 4-6 5-9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M8 40L50 18l42 22" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+      track.innerHTML = PRODUCTS.map(function (p, i) {
+        return '<div class="hanger-slot" data-idx="' + i + '">' + hookSvg +
+          '<div class="garment-wrap"><img class="garment-img" src="' + p.img + '" alt="' + p.name + '" />' +
+          '<span class="garment-tag">' + fmt(p.price) + '</span></div></div>';
+      }).join('');
+
+      const slots = Array.prototype.slice.call(track.querySelectorAll('.hanger-slot'));
+      slots.forEach(function (s, i) {
+        s.addEventListener('click', function () {
+          if (i === activeIdx) openDetail();
+          else setActive(i, true);
+        });
+      });
+
+      function setActive(i, scroll) {
+        activeIdx = (i + PRODUCTS.length) % PRODUCTS.length;
+        slots.forEach(function (s, idx) { s.classList.toggle('active', idx === activeIdx); });
+        const p = PRODUCTS[activeIdx];
+        document.getElementById('railCounter').textContent = pad(activeIdx + 1) + ' / ' + pad(PRODUCTS.length);
+        document.getElementById('activeName').textContent = p.name;
+        document.getElementById('activeMeta').textContent = COLORS[selColor[p.id]].name + ' • ' + fmt(p.price);
+        if (scroll) {
+          const target = slots[activeIdx];
+          track.scrollTo({ left: target.offsetLeft - track.clientWidth / 2 + target.clientWidth / 2, behavior: 'smooth' });
+        }
+        SoundFX.slide();
+      }
+      setActive(0, false);
+
+      // Update active on swipe
+      let scrollDebounce = null;
+      track.addEventListener('scroll', function () {
+        clearTimeout(scrollDebounce);
+        scrollDebounce = setTimeout(function () {
+          const center = track.scrollLeft + track.clientWidth / 2;
+          let best = 0, minD = Infinity;
+          slots.forEach(function (s, i) {
+            const sc = s.offsetLeft + s.clientWidth / 2;
+            const d = Math.abs(sc - center);
+            if (d < minD) { minD = d; best = i; }
+          });
+          if (best !== activeIdx) setActive(best, false);
+        }, 70);
+      }, { passive: true });
+
+      document.getElementById('prevRail').addEventListener('click', function () { setActive(activeIdx - 1, true); });
+      document.getElementById('nextRail').addEventListener('click', function () { setActive(activeIdx + 1, true); });
+      document.getElementById('openDetailBtn').addEventListener('click', openDetail);
+
+      // Detail View
+      function renderDetail() {
+        const p = PRODUCTS[activeIdx];
+        const c = COLORS[selColor[p.id]];
+        document.getElementById('detailName').textContent = p.name;
+        document.getElementById('detailSub').textContent = p.sub + ' • ' + c.name;
+        document.getElementById('detailPrice').textContent = fmt(p.price);
+        const img = document.getElementById('detailImg');
+        img.src = p.img;
+        img.style.filter = c.filter;
+        document.getElementById('detailCounter').textContent = pad(activeIdx + 1) + ' / ' + pad(PRODUCTS.length);
+
+        const sw = document.getElementById('detailSwatches');
+        sw.innerHTML = COLORS.map(function (col, idx) {
+          return '<button class="swatch ' + (idx === selColor[p.id] ? 'active' : '') + '" type="button" style="background:' + col.hex + '" data-ci="' + idx + '" title="' + col.name + '"></button>';
+        }).join('');
+        sw.querySelectorAll('[data-ci]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            selColor[p.id] = Number(b.getAttribute('data-ci'));
+            SoundFX.click();
+            renderDetail();
+          });
+        });
+
+        const sz = document.getElementById('detailSizes');
+        sz.innerHTML = p.sizes.map(function (s) {
+          return '<button class="size-btn ' + (s === selSize[p.id] ? 'active' : '') + '" type="button" data-sz="' + s + '">' + s + '</button>';
+        }).join('');
+        sz.querySelectorAll('[data-sz]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            selSize[p.id] = b.getAttribute('data-sz');
+            SoundFX.click();
+            renderDetail();
+          });
+        });
+
+        document.getElementById('addBagBtn').textContent = "SAVATGA QO'SHISH";
+      }
+
+      function openDetail() {
+        SoundFX.click();
+        document.getElementById('railView').classList.remove('active');
+        document.getElementById('detailView').classList.add('active');
+        renderDetail();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      document.getElementById('backRailBtn').addEventListener('click', function () {
+        SoundFX.click();
+        document.getElementById('detailView').classList.remove('active');
+        document.getElementById('railView').classList.add('active');
+        setActive(activeIdx, true);
+      });
+      document.getElementById('detailPrev').addEventListener('click', function () { setActive(activeIdx - 1, false); renderDetail(); });
+      document.getElementById('detailNext').addEventListener('click', function () { setActive(activeIdx + 1, false); renderDetail(); });
+
+      document.getElementById('addBagBtn').addEventListener('click', function () {
+        const p = PRODUCTS[activeIdx];
+        const c = COLORS[selColor[p.id]];
+        const s = selSize[p.id];
+        const key = p.id + '-' + c.key + '-' + s;
+        const f = cart.find(function (x) { return x.key === key; });
+        if (f) f.qty += 1;
+        else cart.push({ key: key, name: p.name, meta: c.name + ' / ' + s, price: p.price, qty: 1 });
+        SoundFX.add();
+        updateBag();
+        this.textContent = 'SAVATDA ✓';
+        toast(p.name + ' (' + c.name + ', ' + s + ") qo'shildi");
+      });
+
+      function updateBag() {
+        document.getElementById('bagCount').textContent = cart.reduce(function (a, b) { return a + b.qty; }, 0);
+      }
+
+      function renderCart() {
+        const list = document.getElementById('cartList');
+        if (!cart.length) {
+          list.innerHTML = '<p style="color:var(--muted)">Savat bo\'sh</p>';
+          document.getElementById('cartTotal').textContent = fmt(0);
+          return;
+        }
+        list.innerHTML = cart.map(function (i) {
+          return '<div class="cart-item"><div><strong>' + i.name + '</strong><div style="font-size:.8rem;color:var(--muted)">' + i.meta + ' × ' + i.qty + '</div></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><b>' + fmt(i.price * i.qty) + '</b><button class="arrow-btn" style="width:32px;height:32px;font-size:.85rem" type="button" data-rm="' + i.key + '">✕</button></div></div>';
+        }).join('');
+        list.querySelectorAll('[data-rm]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const k = b.getAttribute('data-rm');
+            cart = cart.filter(function (x) { return x.key !== k; });
+            updateBag();
+            renderCart();
+          });
+        });
+        const sub = cart.reduce(function (a, b) { return a + b.price * b.qty; }, 0);
+        const total = Math.round(sub * (1 - discount));
+        document.getElementById('cartTotal').textContent = discount ? fmt(total) + ' (-' + Math.round(discount * 100) + '%)' : fmt(total);
+      }
+
+      document.getElementById('bagBtn').addEventListener('click', function () {
+        SoundFX.click();
+        renderCart();
+        document.getElementById('cartDrawer').classList.add('open');
+      });
+      document.getElementById('closeCart').addEventListener('click', function () {
+        document.getElementById('cartDrawer').classList.remove('open');
+      });
+      document.getElementById('cartDrawer').addEventListener('click', function (e) {
+        if (e.target === this) this.classList.remove('open');
+      });
+
+      document.getElementById('applyPromo').addEventListener('click', function () {
+        const code = document.getElementById('promoInput').value.trim().toUpperCase();
+        if (code === 'VIP20') { discount = 0.2; SoundFX.win(); toast("VIP20 (-20%) qo'llandi"); }
+        else if (code === 'STYLE10') { discount = 0.1; SoundFX.win(); toast("STYLE10 (-10%) qo'llandi"); }
+        else { discount = 0; toast("Promo-kod noto'g'ri"); }
+        renderCart();
+      });
+
+      document.getElementById('checkoutBtn').addEventListener('click', function () {
+        if (!cart.length) return toast('Savat bo\'sh');
+        SoundFX.win();
+        cart = [];
+        discount = 0;
+        updateBag();
+        renderCart();
+        toast('Buyurtma qabul qilindi!');
+      });
+    })();
+  </script>
+</body>
+</html>
